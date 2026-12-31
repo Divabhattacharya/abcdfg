@@ -1,0 +1,38 @@
+% tokens figure; used by overview.tex and figures.tex
+\begin{tikzpicture}[node distance=0.6mm]
+  \node[font=\footnotesize\bfseries,anchor=east] (lN) at (0,0) {N (subwords):};
+  \node[tok,right=2mm of lN] (a1) {<bos>};
+  \node[tok,right=of a1] (a2) {<sot>};
+  \node[tok,right=of a2,font=\scriptsize] (a3) {user\textbackslash n instruction \textbackslash n\textbackslash n (25 tokens)};
+  \node[tok,draw=cdata,fill=cdata!12,right=of a3] (a4) {nam};
+  \node[tok,draw=cdata,fill=cdata!12,right=of a4] (a5) {aste};
+  \node[tok,right=of a5] (a6) {<eot>};
+  \node[tok,right=of a6] (a7) {\textbackslash n};
+  \node[tok,right=of a7] (a8) {<sot>};
+  \node[tok,right=of a8] (a9) {model\textbackslash n};
+  \node[atok,right=of a9,font=\deva\scriptsize] (a10) {नमस्ते};
+  \node[atok,right=of a10] (a11) {<eot>};
+
+  \node[font=\footnotesize\bfseries,anchor=east] (lC) at (0,-1.0) {C (characters):};
+  \node[tok,right=2mm of lC] (b1) {<bos>};
+  \node[tok,right=of b1] (b2) {<sot>};
+  \node[tok,right=of b2,font=\scriptsize] (b3) {\dots\ same 25 \dots};
+  \foreach \ch [count=\k] in {n,a,m,a,s,t,e}{
+    \pgfmathtruncatemacro{\prev}{\k+2}
+    \pgfmathtruncatemacro{\cur}{\k+3}
+    \node[tok,draw=cdata,fill=cdata!12,right=of b\prev] (b\cur) {\ch};
+  }
+  \node[tok,right=of b10] (b11) {<eot>};
+  \node[tok,right=of b11] (b12) {\textbackslash n <sot> model\textbackslash n};
+  \foreach \ch [count=\k] in {न,म,स,्,त,े}{
+    \pgfmathtruncatemacro{\prev}{\k+11}
+    \pgfmathtruncatemacro{\cur}{\k+12}
+    \node[atok,right=of b\prev,font=\deva\scriptsize] (b\cur) {\ch};
+  }
+  \node[atok,right=of b18] (b19) {<eot>};
+
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},draw=ctrain] ($(b13.south west)+(0,-1mm)$) -- ($(b19.south east)+(0,-1mm)$)
+     node[midway,below=2mm,font=\scriptsize,text=ctrain]{answer: the only tokens with a loss};
+  \draw[decorate,decoration={brace,amplitude=4pt},draw=cdata] ($(a4.north west)+(0,1mm)$) -- ($(a5.north east)+(0,1mm)$)
+     node[midway,above=2mm,font=\scriptsize,text=cdata]{input};
+\end{tikzpicture}

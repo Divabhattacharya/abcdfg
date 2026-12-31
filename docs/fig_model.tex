@@ -1,0 +1,50 @@
+% model figure; used by overview.tex and figures.tex
+\begin{tikzpicture}[node distance=3.2mm]
+  % ---- left: the stack (bottom to top)
+  \node[box=cdata,text width=4.6cm] (in) {\textbf{Input tokens}\\prompt + answer so far};
+  \node[box,text width=4.6cm,above=of in] (emb) {\textbf{Token embedding}\\$262{,}144 \times 1152$, scaled by $\sqrt{1152}$};
+  \node[box=ctrain,text width=4.6cm,minimum height=3.1cm,above=of emb] (stack) {};
+  \node[font=\footnotesize\bfseries,anchor=north] at (stack.north) {Decoder block $\times$ 26};
+  % layer pattern inside the stack box: 26 squares in two rows of 13
+  \foreach \i in {1,...,26}{
+    \pgfmathtruncatemacro{\r}{(\i-1)/13}
+    \pgfmathtruncatemacro{\c}{mod(\i-1,13)}
+    \pgfmathtruncatemacro{\g}{mod(\i,6)==0 ? 1 : 0}
+    \ifnum\g=1 \def\fc{ctrain}\else \def\fc{ctrain!25}\fi
+    \node[draw=ctrain,fill=\fc,minimum size=2.9mm,inner sep=0pt,font=\tiny] at
+      ($(stack.west)+(0.45+\c*0.31, 0.55-\r*0.42)$) {};
+  }
+  \node[font=\scriptsize,align=left,anchor=north west] at ($(stack.west)+(0.3,-0.25)$)
+      {\tikz\node[draw=ctrain,fill=ctrain!25,minimum size=2.4mm,inner sep=0pt]{}; local: sliding window of 512 tokens\\
+       \tikz\node[draw=ctrain,fill=ctrain,minimum size=2.4mm,inner sep=0pt]{}; global: layers 6, 12, 18, 24};
+  \node[box,text width=4.6cm,above=of stack] (fn) {\textbf{Final RMSNorm}};
+  \node[box,text width=4.6cm,above=of fn] (head) {\textbf{Output layer} (tied to the embedding)\\$1152 \to 262{,}144$ scores, softmax};
+  \node[box=ceval,text width=4.6cm,above=of head] (out) {\textbf{Next token} (greedy: the top score)};
+  \draw[arr] (in) -- (emb); \draw[arr] (emb) -- (stack); \draw[arr] (stack) -- (fn);
+  \draw[arr] (fn) -- (head); \draw[arr] (head) -- (out);
+  \draw[darr] (out.west) -- ++(-5mm,0) |- node[pos=0.25,left,font=\scriptsize,align=right]{append,\\repeat until\\\texttt{<end\_of\_turn>}} (in.west);
+
+  % ---- right: one decoder block (bottom to top)
+  \begin{scope}[xshift=7.6cm]
+  \node[font=\footnotesize] (x) {$x$ (1152)};
+  \node[box,text width=5.2cm,above=4mm of x] (n1) {RMSNorm};
+  \node[box=ctrain,text width=5.2cm,above=of n1] (att) {\textbf{Causal self-attention}\\
+      4 query heads, 1 shared key/value head (head size 256)\\RMSNorm on queries and keys $\cdot$ rotary positions (RoPE)\\
+      local layers: window 512, RoPE base $10^4$ $\cdot$ global: RoPE base $10^6$};
+  \node[box,text width=5.2cm,above=of att] (n2) {RMSNorm};
+  \node[circle,draw=cgray,inner sep=0pt,minimum size=5mm,above=of n2,font=\small] (a1) {$+$};
+  \node[box,text width=5.2cm,above=of a1] (n3) {RMSNorm};
+  \node[box=ctrain,text width=5.2cm,above=of n3] (mlp) {\textbf{Gated MLP (GeGLU)}\\
+      $W_{\text{down}}\big(\mathrm{GELU}(W_{\text{gate}}h) \odot W_{\text{up}}h\big)$\\$1152 \to 6912 \to 1152$};
+  \node[box,text width=5.2cm,above=of mlp] (n4) {RMSNorm};
+  \node[circle,draw=cgray,inner sep=0pt,minimum size=5mm,above=of n4,font=\small] (a2) {$+$};
+  \node[font=\footnotesize,above=3mm of a2] (y) {to the next block};
+  \draw[arr] (x) -- (n1); \draw[arr] (n1) -- (att); \draw[arr] (att) -- (n2); \draw[arr] (n2) -- (a1);
+  \draw[arr] (a1) -- (n3); \draw[arr] (n3) -- (mlp); \draw[arr] (mlp) -- (n4); \draw[arr] (n4) -- (a2); \draw[arr] (a2) -- (y);
+  \draw[arr] ($(x.north)+(0,1mm)$) -- ++(0,1.5mm) -| ($(att.east)+(4mm,0)$) |- (a1.east);
+  \draw[arr] ($(a1.north)+(0,0.5mm)$) -- ++(0,0.8mm) -| ($(mlp.east)+(4mm,0)$) |- (a2.east);
+  \node[draw=ctrain,dashed,rounded corners=4pt,fit=(n1)(a2)(att)(mlp),inner sep=6mm] (blk) {};
+  \end{scope}
+  \draw[dashed,draw=ctrain] (stack.north east) -- (blk.north west);
+  \draw[dashed,draw=ctrain] (stack.south east) -- (blk.south west);
+\end{tikzpicture}

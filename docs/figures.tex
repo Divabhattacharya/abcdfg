@@ -1,0 +1,14 @@
+% Each figure of overview.tex as its own page (for the PNGs in docs/figures/).
+% Build: tectonic docs/figures.tex && pdftoppm -r 170 -png docs/figures.pdf docs/figures/fig
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{fontspec}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\input{figstyle}
+\begin{document}
+\input{fig_pipeline}
+\input{fig_model}
+\input{fig_tokens}
+\input{fig_bars}
+\end{document}

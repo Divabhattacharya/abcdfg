@@ -1,0 +1,28 @@
+% shared colours, styles and generated numbers for overview.tex and figures.tex
+\newfontfamily\deva[Script=Devanagari,Scale=0.95]{Kohinoor Devanagari}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc,shapes.geometric,decorations.pathreplacing}
+\pgfplotsset{compat=1.18}
+\definecolor{cdata}{HTML}{2F6DB5}
+\definecolor{ctrain}{HTML}{D9822B}
+\definecolor{ceval}{HTML}{2E8B57}
+\definecolor{cvar}{HTML}{7B5EA7}
+\definecolor{cgray}{HTML}{6B7280}
+\definecolor{cbase}{HTML}{C9CED6}
+\definecolor{cmain}{HTML}{7FA7D9}
+\definecolor{crtwo}{HTML}{1F4E8C}
+
+\input{generated/numbers.tex}
+\input{generated/tab_sota.tex}
+\input{generated/tab_chat.tex}
+
+\tikzset{
+  box/.style={draw=#1,fill=#1!8,rounded corners=3pt,line width=0.8pt,align=center,
+              font=\footnotesize,inner sep=4pt},
+  box/.default=cgray,
+  arr/.style={-{Stealth[length=2.2mm]},line width=0.8pt,draw=cgray},
+  darr/.style={arr,dashed},
+  tok/.style={draw=cgray,fill=white,rounded corners=1.5pt,font=\scriptsize\ttfamily,inner sep=2pt,
+              minimum height=5mm},
+  atok/.style={tok,draw=ctrain,fill=ctrain!15},
+}
+

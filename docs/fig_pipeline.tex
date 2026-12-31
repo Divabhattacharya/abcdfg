@@ -1,0 +1,43 @@
+% pipeline figure; used by overview.tex and figures.tex
+\begin{tikzpicture}[node distance=4.5mm]
+  % main column centred at x = 0 (8 cm wide); side columns at x = -/+ 6.5 cm (3.3 cm wide)
+  \node[box=cdata,text width=3.6cm] (lex) at (-2.0,0) {\textbf{Dakshina lexicons}\\\texttt{*.train.tsv}: word pairs,\\25k native words per language};
+  \node[box=cdata,text width=3.6cm] (sen) at (2.0,0) {\textbf{Dakshina romanized dev}\\sentence pairs: 90\,\% train,\\10\,\% validation};
+  \node[box=cdata,text width=3.3cm] (wiki) at (6.5,0) {\textbf{Native Wikipedia \emph{train} text}\\(in Dakshina, unlabelled;\\round 2 only)};
+  \node[box=cgray,text width=3.3cm] (guard) at (-6.5,0) {\textbf{Leak guards}: never read the files that mix dev and test;
+     drop the 383 sentences that are in both};
+  \node[box,text width=8cm] (prompt) at (0,-1.75) {\textbf{Prompt builder}: Gemma's chat template + an instruction naming the
+     language and the direction (the same prompt for the base and the fine-tuned model)};
+  \node[box,text width=8cm,below=of prompt] (ex) {\textbf{1.19M training examples}: 794k R$\to$I words $\cdot$ 290k I$\to$R words
+     $\cdot$ 53k sentences, used in both directions};
+  \node[box=ctrain,text width=8cm,below=of ex] (train) {\textbf{Full fine-tuning of Gemma-3-1B-it} (all 1.0B parameters, no LoRA)\\
+     loss on answer tokens only $\cdot$ AdamW, lr $10^{-4}$ $\cdot$ 4 epochs $\cdot$ one 48\,GB GPU};
+  \node[box=ctrain,text width=8cm,below=of train] (ck) {\textbf{Checkpoints}: epochs 1, 2, 3, 4 and the average of epochs 3 and 4};
+  \node[box=ceval,text width=8cm,below=of ck] (sel) {\textbf{Model selection on validation only}: word exact match $-$ sentence CER\\
+     (rule fixed before training; the test split is not read)};
+  \node[box=ceval,text width=3.75cm,below=6mm of sel.south west,anchor=north west] (test) {\textbf{Dakshina test}, scored once\\
+     vLLM, greedy decoding\\words: EM, CER\\sentences: WER, CER};
+  \node[box=ceval,text width=3.75cm,below=6mm of sel.south east,anchor=north east] (chat) {\textbf{Chat tests}\\
+     synthetic chat (hi, mr, pa, ur)\\+ 30 Hindi chat lines\\(\emph{kl mil rhe h kya bro, 5 bje?})};
+  \node[box=cvar,text width=3.3cm] (carm) at ($(prompt.center)+(-6.5,0)$) {\textbf{C arm}: one token per character,
+     using tokens Gemma already has};
+  \node[box=cvar,text width=3.3cm] (cnoise) at ($(ex.center)+(-6.5,-0.3)$) {\textbf{Chat model}: chat-style noise on
+     R$\to$I inputs (\emph{nahi}$\to$\emph{nhi}, \emph{kal}$\to$\emph{kl}) for hi, mr, pa, ur};
+  \node[box=cvar,text width=3.3cm] (r2) at ($(ex.center)!0.5!(train.center)+(6.5,0)$) {\textbf{Round 2}: the epoch-2
+     model romanizes 10k Wikipedia sentences per language $\to$ 120k (synthetic Roman, real native) pairs; retrain from
+     the base model};
+  \draw[arr] (lex) -- (lex |- prompt.north);
+  \draw[arr] (sen) -- (sen |- prompt.north);
+  \draw[arr] (guard) -- (lex);
+  \draw[arr] (prompt) -- (ex);
+  \draw[arr] (ex) -- (train);
+  \draw[arr] (train) -- (ck);
+  \draw[arr] (ck) -- (sel);
+  \draw[arr] (sel.south -| test.north) -- (test.north);
+  \draw[arr] (sel.south -| chat.north) -- (chat.north);
+  \draw[darr,draw=cvar] (carm) -- (prompt);
+  \draw[darr,draw=cvar] (cnoise.east) -- (cnoise.east -| ex.west);
+  \draw[darr,draw=cvar] (wiki) -- (r2);
+  \draw[darr,draw=cvar] (ck.east) -| node[pos=0.25,below,font=\scriptsize,text=cvar]{epoch 2} (r2.south);
+  \draw[darr,draw=cvar] (r2.west) -- ++(-2mm,0) |- (ex.east);
+\end{tikzpicture}
