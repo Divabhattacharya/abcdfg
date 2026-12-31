@@ -6,7 +6,7 @@ native script → Roman), for **words and sentences**, in all **12 Dakshina lang
 
 - Model: [divabhattacharya/gemma-3-1b-it-indic-translit](https://huggingface.co/divabhattacharya/gemma-3-1b-it-indic-translit)
   (the released C arm; the earlier subword model stays at revision `v1-subword`)
-- Demo: [Colab notebook](https://colab.research.google.com/github/Divabhattacharya/abcdfg/blob/main/demo.ipynb)
+- Demo: [Colab notebook](https://colab.research.google.com/github/Divabhattacharya/gemma-indic-transliteration/blob/main/demo.ipynb)
   (`demo.ipynb`; a Gradio app for a Hugging Face Space is in `space/`, see section 7)
 - Code: this repository
 - Diagrams of the pipeline, the model and the results: [`docs/overview.pdf`](docs/overview.pdf) (4 pages)
@@ -15,17 +15,20 @@ native script → Roman), for **words and sentences**, in all **12 Dakshina lang
 match **2.4 → 59.9 %** (Roman → Indic) and **5.7 → 86.3 %** (Indic → Roman); sentence CER **100.4 → 5.6**
 (Roman → Indic) and **74.9 → 9.5** (Indic → Roman); outputs in the wrong script drop from 28–51 % to 0.02 % or less.
 
-**The one change that mattered: one token per character.** The C arm uses the same data, model and recipe as the
-main model; only the text is cut into single characters instead of Gemma's subword tokens. That alone moved Roman →
-Indic word exact match from 48.7 to 59.9 and Indic → Roman from 76.7 to 86.3, in every language. One visible reason:
+**The one change that mattered: one token per character.** The C arm uses the same data, model and training settings
+as the main model (same epochs, learning rate and tokens per step); only the text is cut into single characters
+instead of Gemma's subword tokens. Under this recipe, Roman → Indic word exact match went from 48.7 to 59.9 and Indic →
+Roman from 76.7 to 86.3, in every language. It is not a perfectly controlled test of tokenization alone: with the same
+tokens per step, the longer character sequences give more optimizer steps (6,028 vs 3,928) and about 8.4 vs 4.8 hours
+of training, and 1,265 vs 50 long examples are skipped (section 2). One visible reason:
 letters from a *different* Indic script inside an output (e.g. Hindi with an Urdu word) fell from 40.2 % of Bengali
 and 28.3 % of Hindi test sentences to 0.1 % and 0.0 % (section 6).
 
-On Roman → Indic words (the only direction with published Dakshina numbers) the C arm is **above the best published
-Dakshina-only number in 11 of 12 languages** (Urdu is 0.1 below) and **6.4 points above it on the mean**. It is
-**0.7 points below IndicXlit** (60.6), which is trained on far more data than Dakshina, and ahead of IndicXlit in 5
-languages (Malayalam +4.2, Sinhala +2.2, Tamil +1.0, Telugu +0.8, Marathi +0.1). So: better than the Dakshina-only
-systems, on par with IndicXlit, not state of the art. Details and caveats: section 4.
+On Roman → Indic words (the only direction with published Dakshina numbers) the C arm's 59.88 % mean exact match is
+**numerically close to IndicXlit's reported 60.58 %** (IndicXlit is trained on far more data than Dakshina) and
+**above the best reported Dakshina-only number in 11 of 12 languages** (Urdu is 0.1 below; mean +6.4). Differences in
+preprocessing and evaluation protocol between those papers and this repository may affect direct comparability, so
+this is not a state-of-the-art claim. Details and caveats: section 4.
 
 ![Pipeline: data, training, selection, evaluation](docs/figures/pipeline.png)
 
@@ -67,7 +70,7 @@ used in both directions. Test set: 80,231 + 30,000 word items and 59,880 sentenc
 - The 262k-word output layer is applied only at answer positions and in chunks, so the full logits tensor is never built.
 - Sentences are seen twice per epoch (they are 9 % of the examples but half of the evaluation).
 - AdamW (β = 0.9, 0.95), learning rate 1e-4, warm-up 100 steps, cosine decay to 10 %, ~65k tokens per step,
-  gradient clip 1.0, 4 epochs (3,928 steps, about 5 hours on one 48 GB L40S GPU for the main model).
+  gradient clip 1.0, 4 epochs (3,928 steps, about 4.8 hours on one 48 GB L40S GPU for the main model).
 - **Model selection on the validation set only**, by a rule fixed before training: mean word exact match minus
   mean sentence CER. Candidates: the weights after epochs 1, 2, 3, 4 and the average of epochs 3 and 4.
   The test split was scored once per model, with the chosen weights.
@@ -85,7 +88,10 @@ used in both directions. Test set: 80,231 + 30,000 word items and 59,880 sentenc
     (`namaste` → `n a m a s t e`; a space is Gemma's `▁` token; a character that is not in the vocabulary would be
     written as its UTF-8 byte tokens). No token or parameter is added. Answers become about 2.8 times longer in
     tokens (measured on the test references), so training (about 8.4 hours on one RTX 6000 Ada) and generation are slower, and 1,265 training examples
-    are longer than the 640-token limit and skipped (main model: 50). Code: `Segmenter` in
+    are longer than the 640-token limit and skipped (main model: 50). With the same ~65k tokens per step this also means
+    more optimizer steps: 6,028 for the C arm against 3,928 for the main model (`results/train_logs/`). Only the
+    *input and training answers* are split into characters: decoding is not restricted, so the model may still emit a
+    multi-character token (nothing forbids it). Code: `Segmenter` in
     `src/common.py`, `--arm C`. Validation scores of its candidates: 63.06, 64.73, 64.43, 64.48 and **65.44**
     (average of epochs 3 and 4, chosen).
   - **round 2 (back-transliteration)**: the epoch-2 main model romanizes 10,000 native sentences per language
@@ -128,6 +134,14 @@ character (C, the released model). The loss is computed on the orange answer tok
 - Characters are Unicode code points after NFC (so क्ष counts as 3).
 - **Base model**: same prompt, greedy, first non-empty line of the reply. Replies in the wrong script or empty
   are counted as **format failures** (reported separately), and they still count as errors in EM/CER/WER.
+- **Generation budget** (same for every model): 64 tokens for a word, 3 × input tokens + 64 for a sentence.
+  WER and CER can exceed 100 % because inserted words or characters count as errors too.
+- **Why the base numbers are so low.** With this zero-shot prompt the base model often does not transliterate:
+  7,927 of its 119,760 sentence replies (6.6 %) run into the generation budget (C arm: 42), and in Roman → Indic it
+  fails the format on 100 % of Punjabi and Sinhala items, words and sentences: for Punjabi sentences 95 % of the
+  replies are mostly Latin letters (it repeats the romanized input), for Sinhala 81 % are written in *Gujarati* script.
+  So the base row measures zero-shot instruction following with this prompt, not the best possible prompted
+  baseline; few-shot prompting or a different instruction was not tried and could give a stronger baseline.
 
 ## 4. Results
 
@@ -154,7 +168,8 @@ metrics in both directions; of the 96 language × metric cells it is behind in o
 Indic WER for Urdu (18.9 → 19.9), Roman → Indic CER for Punjabi and Urdu, and Indic → Roman CER for Sindhi. Round 2 gains only in the direction its extra data covers (Roman → Indic: +4.0 word
 exact match over the main model), so the two ideas are independent and could be combined (section 8).
 
-C arm, per language (all eight metrics: `results/summary.md`):
+C arm, per language. **Every language × direction × level × metric for base vs subword vs character model:
+[`results/base_vs_character.md`](results/base_vs_character.md).**
 
 | lang | words R→I EM ↑ | words I→R EM ↑ | sent. R→I WER ↓ | sent. R→I CER ↓ | sent. I→R WER ↓ | sent. I→R CER ↓ |
 |---|---|---|---|---|---|---|
@@ -190,7 +205,8 @@ The C arm is above the better of the two Dakshina-only systems in 11 of 12 langu
 (+1.0), Telugu (+0.8) and Marathi (+0.1), within 0.6 in Bengali, Hindi and Kannada, and furthest behind in Gujarati
 (−6.2) and Urdu (−3.8). Not verified: whether those papers count test items exactly as done here, and whether the
 Roark et al. numbers are on Dakshina's test or dev split (the Aksharantar table labels them test). So the fair summary
-is "above the published Dakshina-only systems and on par with IndicXlit", not "state of the art".
+is: 59.88 % mean exact match, numerically close to IndicXlit's reported 60.58 % and above the reported Dakshina-only
+systems in 11 of 12 languages; differences in preprocessing and evaluation protocol may affect direct comparability.
 
 ![Roman to Indic word exact match per language](docs/figures/results_r2i_words.png)
 For Indic → Roman and for sentences there is no published row in that table, so no claim is made either way.
@@ -235,6 +251,9 @@ Dakshina's romanizations are careful, full spellings typed by annotators. Real c
    `kal → kl`, and dropping inner `a`s); the native references are unchanged. 19,880 sentences.
 2. **30 Hindi chat lines written for this test** (`data_extra/chat_real_hi.tsv`; written with the AI assistant, see
    section 10), e.g. the example from the task. They imitate chat typing; they are not collected from real users.
+   Each line has one hand-written native reference; `src/chat_noise.py` adds the spelling variants that differ only
+   in chandrabindu/anusvara (हूँ/हूं) or nukta (फ़ोन/फोन), so 11 lines have 2 accepted references (43 in total), and
+   WER/CER use the closest one.
 
 | Roman → Indic, WER ↓ (CER) | Base | Main | Round 2 | C arm | **Chat model** |
 |---|---|---|---|---|---|
@@ -337,8 +356,9 @@ Real outputs (greedy):
 - The C arm is 0.7 points below IndicXlit on the mean and 3.5–6.2 points behind it in Gujarati, Urdu and Punjabi.
 - The C arm is slower to run: about 2.8 times more answer tokens than the subword model.
 - No single model is best at everything: the C arm on clean text, the chat model on chat text (section 5).
-- The real chat set has 30 lines and one reference each; the synthetic chat set uses the same rules as the chat
-  model's training noise.
+- The real chat set has only 30 lines (43 accepted references: one hand-written reference per line plus automatic
+  chandrabindu/nukta variants for 11 of them); the synthetic chat set uses the same rules as the chat model's
+  training noise.
 - A Gradio Space (`space/`) is included but not deployed: Hugging Face now requires a paid plan for Gradio Spaces on
   free CPU hardware, so the demo is the Colab notebook.
 
@@ -355,17 +375,42 @@ Real outputs (greedy):
 
 ## 9. Reproduce
 
+From the repository root, on one GPU with vLLM (versions below). File names are the ones the scripts write.
+
 ```bash
-python src/data.py --dakshina dakshina_dataset_v1.0 --out data
-python src/train.py --tokenizer_json <gemma tokenizer.json> --train data/train.jsonl --val data/val.jsonl \
-    --out runs/c_lr1e-4 --arm C --lr 1e-4 --epochs 4 --sentence_weight 2          # released model (--arm N: main model)
-python src/avg_ckpt.py runs/c_lr1e-4/avg34 runs/c_lr1e-4/epoch3 runs/c_lr1e-4/epoch4   # average of epochs 3 and 4
-python src/infer.py --model runs/c_lr1e-4/avg34 --tokenizer_json <...> --arm C --data data/test.jsonl --out preds/test.jsonl
-python src/evaluate.py --pred base=preds/base_test.jsonl --pred c=preds/test.jsonl --out results/test
-# round 2: back-transliterate Wikipedia train sentences with the epoch-2 main model, then train again from the base model
-python src/backtranslit.py --model runs/n_lr1e-4/epoch2 --tokenizer_json <...> --arm N \
+# 0. data (Dakshina v1.0 unpacked in dakshina_dataset_v1.0/) and Gemma's tokenizer file
+python src/data.py --dakshina dakshina_dataset_v1.0 --out data          # stops with "LEAK" if a test pair is in train
+python src/chat_noise.py --data data/test.jsonl --out data/chat_test.jsonl                               # synthetic chat
+python src/chat_noise.py --data x --real_tsv data_extra/chat_real_hi.tsv --out data/chat_real_hi.jsonl  # 30 chat lines
+TOKJ=$(python -c "from huggingface_hub import hf_hub_download as d; print(d('google/gemma-3-1b-it', 'tokenizer.json'))")
+
+# 1. base model, no training: same prompt, greedy
+for S in test chat_test chat_real_hi; do
+  python src/infer.py --model google/gemma-3-1b-it --tokenizer_json $TOKJ --arm N --data data/$S.jsonl --out preds/${S}_base.jsonl
+done
+
+# 2. train the released model (C arm; use --arm N and another --out for the subword model), average epochs 3 and 4
+python src/train.py --tokenizer_json $TOKJ --train data/train.jsonl --val data/val.jsonl \
+    --out runs/c_lr1e-4 --arm C --lr 1e-4 --epochs 4 --sentence_weight 2
+python src/avg_ckpt.py runs/c_lr1e-4/avg34 runs/c_lr1e-4/epoch3 runs/c_lr1e-4/epoch4
+
+# 3. choose on validation only (5 candidates), then run the chosen one on test and the chat sets
+for c in epoch1 epoch2 epoch3 epoch4 avg34; do
+  python src/infer.py --model runs/c_lr1e-4/$c --tokenizer_json $TOKJ --arm C --data data/val.jsonl --out preds/val_c_lr1e-4_$c.jsonl
+done
+python runpod/pick_run.py c_lr1e-4          # prints the chosen candidate (avg34) -> preds/val_selection_c_lr1e-4.json
+for S in test chat_test chat_real_hi; do
+  python src/infer.py --model runs/c_lr1e-4/avg34 --tokenizer_json $TOKJ --arm C --data data/$S.jsonl --out preds/${S}_c_lr1e-4.jsonl
+done
+
+# 4. scores and error report
+python src/evaluate.py --pred base=preds/test_base.jsonl --pred c_lr1e-4=preds/test_c_lr1e-4.jsonl --out results/test
+python src/errors.py preds/test_c_lr1e-4.jsonl --out results/errors_c_lr1e-4.md
+
+# round 2: back-transliterate Wikipedia train sentences with the epoch-2 subword model, then train again from the base model
+python src/backtranslit.py --model runs/n_lr1e-4/epoch2 --tokenizer_json $TOKJ --arm N \
     --dakshina dakshina_dataset_v1.0 --data_dir data --per_lang 10000 --out data/synth_r2i.jsonl
-cat data/train.jsonl data/synth_r2i.jsonl > data/train_r2.jsonl   # then the same train / select / test steps
+cat data/train.jsonl data/synth_r2i.jsonl > data/train_r2.jsonl   # then steps 2-4 with --arm N
 # tables, model card and diagrams (diagrams need tectonic and the macOS font Kohinoor Devanagari)
 python docs/make_numbers.py && python hf/make_model_card.py && tectonic docs/overview.tex && tectonic docs/figures.tex
 ```
@@ -374,7 +419,13 @@ python docs/make_numbers.py && python hf/make_model_card.py && tectonic docs/ove
 data download with checksums), `pipe.sh` (train → validation → selection → test → evaluation), `launch.sh`,
 `round2.sh`. Versions: torch 2.14.0, transformers 5.22.2, vLLM 0.34.0. Test predictions of every model are in the
 Hugging Face model repository under `eval/`. `runpod/mac_sync.sh` copies each pod's outputs into a local `runpod_results/`
-folder (not in git); `tools/mask_val_mlx.py` reads from there.
+folder (not in git); `tools/mask_val_mlx.py` reads from there. `results/train_logs/r2_lr1e-4.jsonl` is incomplete
+(the copy stopped at step 660 of 4,668; the run itself finished and its validation and test files are complete).
+
+**License.** The model weights on Hugging Face are a Gemma Model Derivative under the
+[Gemma Terms of Use](https://gemma.ai/resources/terms/) (copy and `NOTICE` in `hf/` and in the model repository;
+use restrictions: [Gemma Prohibited Use Policy](https://gemma.ai/resources/prohibited-use/)). The Dakshina data is
+CC BY-SA 4.0 (Roark et al., 2020).
 
 ## 10. What AI wrote
 

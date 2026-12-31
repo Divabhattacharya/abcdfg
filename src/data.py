@@ -159,6 +159,9 @@ def main():
     stats["_train_pairs_equal_to_a_test_pair"] = leaked
     stats["_train_sources_equal_to_a_test_source"] = same_src
     print("train pairs equal to a test pair:", leaked, "| train sources equal to a test source:", same_src)
+    if leaked:
+        # hard stop: never write a training file that contains a test (input, answer) pair
+        raise SystemExit(f"LEAK: {leaked} training pairs equal a test pair; no files written")
 
     write_jsonl(os.path.join(args.out, "train.jsonl"), train)
     write_jsonl(os.path.join(args.out, "val.jsonl"), val)

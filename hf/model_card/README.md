@@ -14,12 +14,13 @@ Gujarati, Hindi, Kannada, Malayalam, Marathi, Punjabi, Sindhi, Sinhala, Tamil, T
 
 **What is special:** the input and the answer are written **one token per character** (every character is
 already a single token in Gemma's vocabulary, so no token or parameter was added). With the same data and
-training recipe, this raised Roman → Indic word exact match from 48.7 to
-**59.9** and Indic → Roman from 76.7 to **86.3**
-compared with Gemma's normal subword tokens (12-language means on the Dakshina test split).
+training settings, Roman → Indic word exact match went from 48.7 with Gemma's normal
+subword tokens to **59.9**, and Indic → Roman from 76.7 to **86.3**
+(12-language means on the Dakshina test split). This is not a perfectly controlled test of tokenization alone: at the
+same tokens per step, the longer character sequences gave more optimizer steps (6,028 vs 3,928).
 **Use the code in "How to use" below**: the model was trained only on character-split input.
 
-* Code, full results and error analysis: [github.com/Divabhattacharya/abcdfg](https://github.com/Divabhattacharya/abcdfg)
+* Code, full results and error analysis: [github.com/Divabhattacharya/gemma-indic-transliteration](https://github.com/Divabhattacharya/gemma-indic-transliteration)
 * Every test, validation and chat-test prediction behind the numbers: the `eval/` folder of this repository.
 * The earlier subword model (v1) stays available at revision `v1-subword`.
 
@@ -152,15 +153,17 @@ much larger Aksharantar corpus, so it is shown for reference.
 | Urdu | **38.3** | 38.4 | -0.1 | 42.1 | -3.8 |
 | **Mean** | **59.9** | 53.5 | +6.4 | 60.6 | -0.7 |
 
-This model is above the best Dakshina-only number in 11 of 12 languages and above IndicXlit in
-5 (Malayalam, Marathi, Sinhala, Tamil, Telugu); on the mean it is -0.7 points from IndicXlit, so it does
-not beat IndicXlit overall and this is not a state-of-the-art claim. Not verified: whether those papers count test
-items exactly as done here (each romanized test word once, any listed native form accepted).
+The mean exact match of this model (59.9 %) is numerically close to IndicXlit's reported 60.58 %
+(-0.7 points; above it in 5 languages: Malayalam, Marathi, Sinhala, Tamil, Telugu) and above the best
+reported Dakshina-only number in 11 of 12 languages. Differences in preprocessing and evaluation protocol
+(here: each romanized test word counted once, any listed native form accepted) may affect direct comparability,
+so this is not a state-of-the-art claim.
 
 ### Chat-style input (Roman → Indic sentence WER ↓)
 
 Synthetic chat = the test sentences with their Roman side rewritten by chat rules (`hai`→`h`, `nahi`→`nhi`,
-dropped vowels); the 30 Hindi chat lines were written for this test. A separate variant trained with this chat
+dropped vowels); the 30 Hindi chat lines were written for this test (one hand-written reference per line plus
+automatic chandrabindu/nukta spelling variants for 11 lines, 43 accepted references; the closest one is scored). A separate variant trained with this chat
 noise (not released here) is better on chat text; see the GitHub README.
 
 | Test set | Base | This model | Chat-noise variant (not released) |
@@ -201,10 +204,18 @@ subword model is how the text is cut into tokens.
 * **Chat abbreviations** (`kl`, `h`, `bje`) are spelled out letter by letter: Dakshina has almost no chat text.
 * **Generation is slower** than with subword tokens: the answer is about 2.8 times more tokens (measured on the test references).
 
-## License and data
+## License, use restrictions and modifications
 
-* Base model: Gemma, under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms). This fine-tuned model
-  is a Gemma derivative and is distributed under the same terms.
+* This model is a **Model Derivative of Gemma** (`google/gemma-3-1b-it`) and is distributed under the
+  [Gemma Terms of Use](https://gemma.ai/resources/terms/). A copy of the terms is in
+  [`GEMMA_TERMS_OF_USE.txt`](GEMMA_TERMS_OF_USE.txt); [`NOTICE`](NOTICE) carries the required notice.
+* **Use restrictions (Section 3.2 of the Gemma Terms of Use; they apply to everyone who uses or redistributes this
+  model):** you must not use this model for the restricted uses in the
+  [Gemma Prohibited Use Policy](https://gemma.ai/resources/prohibited-use/), or in violation of applicable laws and
+  regulations. Anyone redistributing it must pass these restrictions on.
+* **Modified files:** `model.safetensors` holds weights modified from `google/gemma-3-1b-it` by full fine-tuning for
+  transliteration (December 2026). `config.json` and `generation_config.json` were written by Hugging Face
+  transformers when the fine-tuned model was saved. `tokenizer.json` is byte-identical to Google's.
 * Data: the [Dakshina dataset](https://github.com/google-research-datasets/dakshina) (Roark et al., 2020),
   CC BY-SA 4.0.
 

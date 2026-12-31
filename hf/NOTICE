@@ -1,0 +1,8 @@
+Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms
+
+This repository contains a Model Derivative of Gemma (google/gemma-3-1b-it).
+Modified files: model.safetensors holds weights modified from google/gemma-3-1b-it by full fine-tuning for
+Roman <-> Indic transliteration (December 2026); config.json and generation_config.json were written by
+Hugging Face transformers when the fine-tuned model was saved. tokenizer.json is unchanged.
+Use restrictions: see Section 3.2 of the Gemma Terms of Use (copy in GEMMA_TERMS_OF_USE.txt) and the
+Gemma Prohibited Use Policy at https://gemma.ai/resources/prohibited-use/
