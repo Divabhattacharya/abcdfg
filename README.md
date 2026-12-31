@@ -224,7 +224,11 @@ For Indic → Roman and for sentences there is no published row in that table, s
 - **Fresh-machine check of the public release (1 Jan 2027):** on a new cloud machine with no Hugging Face login and
   no cache, `demo.ipynb` was downloaded from this public repository and executed end to end (it clones the repository
   and downloads the public model), once on a GPU (RTX 4090) and once with the GPU hidden (CPU only): no errors, and the
-  expected outputs (e.g. `kal mil rahe hain kya, 5 baje?` → कल मिल रहे हैं क्या, 5 बजे?). The model card's usage code also ran signed out. It was not run inside Colab itself.
+  expected outputs (e.g. `kal mil rahe hain kya, 5 baje?` → कल मिल रहे हैं क्या, 5 बजे?). The model card's usage code also ran signed out.
+  The notebook was also run inside **Google's official Colab runtime image**
+  (`us-docker.pkg.dev/colab-images/public/runtime`, Colab release of 9 Dec 2026: Python 3.13.18, Colab's own Jupyter
+  server and kernel, on a rented GPU): all cells ran with the same outputs. Not tested on the colab.research.google.com
+  website itself (that needs a Google login).
 - The main model run with a second engine (MLX on a laptop instead of vLLM) gives the same word exact match on a random
   sample of 200 Hindi test words (41.0 vs 41.0 %, 198 of 200 outputs identical).
 - Treating spelling variants as equal (nukta, chandrabindu/anusvara, short/long vowels) would raise the main model's
