@@ -104,7 +104,7 @@ used in both directions. Test set: 80,231 + 30,000 word items and 59,880 sentenc
     equal to a Dakshina dev or test sentence is dropped (`runpod/round2.sh`, `src/backtranslit.py`).
 - **Compute.** All runs used rented single 48 GB GPUs (Runpod: L40S and RTX 6000 Ada), about 35 GPU-hours in total
   including data preparation and evaluation, plus under one hour on a 16 GB GPU to test the release code. The
-  assignment suggests a free GPU: inference and the demo notebook run on free Colab; training on a free T4 would need
+  assignment suggests a free GPU: the demo notebook needs no GPU (see the check in section 4); training on a free T4 would need
   LoRA and fewer epochs (Gemma-3 overflows float16, so a T4 has to run float32), with the same method.
 
 Gemma-3-1B is a **decoder-only** transformer (there is no encoder): the input sits inside the prompt and the model writes
@@ -221,6 +221,10 @@ For Indic → Roman and for sentences there is no published row in that table, s
   other 7 are long sentences where bfloat16 rounding differs between transformers and vLLM). With Gemma's normal
   tokenizer instead (`apply_chat_template`, subword input) the output equals the character-split output on only 10
   of the 288 items, so the character-split prompt is required.
+- **Fresh-machine check of the public release (1 Jan 2027):** on a new cloud machine with no Hugging Face login and
+  no cache, `demo.ipynb` was downloaded from this public repository and executed end to end (it clones the repository
+  and downloads the public model), once on a GPU (RTX 4090) and once with the GPU hidden (CPU only): no errors, and the
+  expected outputs (e.g. `kal mil rahe hain kya, 5 baje?` → कल मिल रहे हैं क्या, 5 बजे?). The model card's usage code also ran signed out. It was not run inside Colab itself.
 - The main model run with a second engine (MLX on a laptop instead of vLLM) gives the same word exact match on a random
   sample of 200 Hindi test words (41.0 vs 41.0 %, 198 of 200 outputs identical).
 - Treating spelling variants as equal (nukta, chandrabindu/anusvara, short/long vowels) would raise the main model's
