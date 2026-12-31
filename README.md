@@ -444,4 +444,12 @@ AI use was allowed for this assignment; this section says what was written by AI
   `data_extra/chat_real_hi.tsv`; the error analysis scripts; the model card and `hf/make_model_card.py`; the overview
   document, its diagrams and `docs/make_numbers.py`; and the drafts of this README.
   The assistant also ran the experiments on the rented GPUs and computed the tables from the evaluation outputs.
-- **TODO (Diva): what I decided, checked or changed myself, in my own words.**
+- **Decided by me (Diva):**
+  - to cover all 12 Dakshina languages instead of one, and to aim for the best test score;
+  - to try ByT5-like, character-level input inside Gemma: my question whether Gemma's tokenization could be changed
+    that way led to the C arm, which became the released model;
+  - to train on rented Runpod GPUs, keeping part of the budget in reserve for reruns;
+  - to release the C arm as the main model and keep the earlier subword model at revision `v1-subword`;
+  - to have the repository reviewed before submission, with every review point checked and fixed, and the demo run
+    in Google's Colab runtime;
+  - to add the error analysis and the diagrams in `docs/overview.pdf`.
