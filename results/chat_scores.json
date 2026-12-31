@@ -175,5 +175,64 @@
    "format_fail": 20.0,
    "hit_max_tokens": 3.3333333333333335
   }
+ },
+ "chat_test|c_lr1e-4": {
+  "hi|r2i|sentence": {
+   "n": 5000,
+   "exact_match": 6.02,
+   "cer": 10.606094099546391,
+   "wer": 27.46604534863897,
+   "raw_exact_match": 5.72,
+   "raw_cer": 10.633217476689888,
+   "raw_wer": 27.930225907921074,
+   "format_fail": 0.0,
+   "hit_max_tokens": 0.08
+  },
+  "mr|r2i|sentence": {
+   "n": 5000,
+   "exact_match": 9.7,
+   "cer": 9.585483632590645,
+   "wer": 31.454066526453353,
+   "raw_exact_match": 9.46,
+   "raw_cer": 9.540120445347114,
+   "raw_wer": 32.11105398457583,
+   "format_fail": 0.0,
+   "hit_max_tokens": 0.06
+  },
+  "pa|r2i|sentence": {
+   "n": 5000,
+   "exact_match": 5.98,
+   "cer": 10.296395905802337,
+   "wer": 26.610457559902688,
+   "raw_exact_match": 5.6,
+   "raw_cer": 10.34691907685351,
+   "raw_wer": 27.367927477336668,
+   "format_fail": 0.02,
+   "hit_max_tokens": 0.02
+  },
+  "ur|r2i|sentence": {
+   "n": 4880,
+   "exact_match": 10.98360655737705,
+   "cer": 14.671972815259053,
+   "wer": 29.605529293466326,
+   "raw_exact_match": 10.40983606557377,
+   "raw_cer": 14.769699843826427,
+   "raw_wer": 30.58708075968366,
+   "format_fail": 0.10245901639344263,
+   "hit_max_tokens": 0.040983606557377046
+  }
+ },
+ "chat_real_hi|c_lr1e-4": {
+  "hi|r2i|sentence": {
+   "n": 30,
+   "exact_match": 16.666666666666668,
+   "cer": 12.01848998459168,
+   "wer": 30.379746835443036,
+   "raw_exact_match": 16.666666666666668,
+   "raw_cer": 11.836115326251896,
+   "raw_wer": 30.379746835443036,
+   "format_fail": 0.0,
+   "hit_max_tokens": 0.0
+  }
  }
 }

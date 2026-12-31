@@ -1,8 +1,10 @@
 """Hugging Face Space: Roman <-> Indic transliteration with the fine-tuned Gemma-3-1B.
 
 Runs on CPU. Uses the same prompt and segmentation as training (common.py), greedy decoding.
-Optional (on by default for Roman -> Indic): forbid tokens that contain letters of a script other than
-the target script or Latin; this setting was chosen on the validation set (sentence CER 8.65 -> 8.30).
+The released model is the C arm: one token per character (ARM = "C"); the earlier subword model is the
+revision "v1-subword" of the same repository (ARM = "N").
+Optional (off by default): forbid tokens that contain letters of a script other than the target script or Latin.
+This helped the subword model on validation (sentence CER 8.65 -> 8.30); the C arm almost never writes such letters.
 """
 import os
 import unicodedata
@@ -15,11 +17,12 @@ from transformers import AutoModelForCausalLM, LogitsProcessor, LogitsProcessorL
 from common import END_OF_TURN, LANGS, Segmenter, extract_answer, in_script, target_script
 
 MODEL_ID = os.environ.get("MODEL_ID", "divabhattacharya/gemma-3-1b-it-indic-translit")
-ARM = os.environ.get("ARM", "N")  # must match how the model was trained
+REVISION = os.environ.get("REVISION", "main")
+ARM = os.environ.get("ARM", "C")  # must match how the model was trained: C = one token per character
 
-tok_json = hf_hub_download(MODEL_ID, "tokenizer.json")
+tok_json = hf_hub_download(MODEL_ID, "tokenizer.json", revision=REVISION)
 seg = Segmenter(tok_json, ARM)
-model = AutoModelForCausalLM.from_pretrained(MODEL_ID, dtype=torch.float32)
+model = AutoModelForCausalLM.from_pretrained(MODEL_ID, revision=REVISION, dtype=torch.float32)
 model.eval()
 NAMES = {f"{name} ({code})": code for code, (name, _) in LANGS.items()}
 VOCAB_SIZE = model.get_output_embeddings().weight.shape[0]
@@ -51,7 +54,7 @@ class BlockTokens(LogitsProcessor):
 
 
 @torch.no_grad()
-def transliterate(text, lang_label, direction_label, block_other_scripts=True):
+def transliterate(text, lang_label, direction_label, block_other_scripts=False):
     lang = NAMES[lang_label]
     d = "r2i" if direction_label.startswith("Roman") else "i2r"
     procs = LogitsProcessorList(
@@ -71,18 +74,18 @@ def transliterate(text, lang_label, direction_label, block_other_scripts=True):
 
 demo = gr.Interface(
     fn=transliterate,
-    inputs=[gr.Textbox(lines=3, label="Text (one sentence or word per line)", value="kl mil rhe h kya bro, 5 bje?"),
+    inputs=[gr.Textbox(lines=3, label="Text (one sentence or word per line)", value="kal mil rahe hain kya, 5 baje?"),
             gr.Dropdown(list(NAMES), value="Hindi (hi)", label="Language"),
             gr.Radio(["Roman -> Indic", "Indic -> Roman"], value="Roman -> Indic", label="Direction"),
-            gr.Checkbox(value=True, label="Block letters of other Indic scripts (Roman -> Indic only)")],
+            gr.Checkbox(value=False, label="Block letters of other Indic scripts (Roman -> Indic only)")],
     outputs=gr.Textbox(label="Transliteration"),
     title="Gemma-3-1B Roman <-> Indic transliteration (12 Dakshina languages)",
-    description=("Full fine-tune of google/gemma-3-1b-it on the Dakshina dataset (12 languages, both directions). "
-                 "Greedy decoding on a free CPU: a few seconds per word, longer for sentences."),
-    examples=[["kl mil rhe h kya bro, 5 bje?", "Hindi (hi)", "Roman -> Indic", True],
-              ["beej se tel nikala jaata hai.", "Hindi (hi)", "Roman -> Indic", True],
-              ["ami tomake bhalobashi", "Bengali (bn)", "Roman -> Indic", True],
-              ["मुझे कल सुबह दिल्ली जाना है", "Hindi (hi)", "Indic -> Roman", True]],
+    description=("Full fine-tune of google/gemma-3-1b-it on the Dakshina dataset (12 languages, both directions), "
+                 "one token per character. Greedy decoding on a free CPU: a few seconds per word, longer for sentences."),
+    examples=[["kal mil rahe hain kya, 5 baje?", "Hindi (hi)", "Roman -> Indic", False],
+              ["mala marathi bolta yete", "Marathi (mr)", "Roman -> Indic", False],
+              ["naan nalla irukken", "Tamil (ta)", "Roman -> Indic", False],
+              ["मुझे कल सुबह दिल्ली जाना है", "Hindi (hi)", "Indic -> Roman", False]],
     cache_examples=False,
 )
 

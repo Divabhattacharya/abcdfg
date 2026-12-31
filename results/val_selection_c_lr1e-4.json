@@ -1,0 +1,36 @@
+{
+ "run": "c_lr1e-4",
+ "best": "avg34",
+ "candidates": [
+  {
+   "candidate": "avg34",
+   "dev_score": 65.437,
+   "word_em": 73.429,
+   "sent_cer": 7.992
+  },
+  {
+   "candidate": "epoch1",
+   "dev_score": 63.059,
+   "word_em": 71.683,
+   "sent_cer": 8.625
+  },
+  {
+   "candidate": "epoch2",
+   "dev_score": 64.727,
+   "word_em": 73.046,
+   "sent_cer": 8.319
+  },
+  {
+   "candidate": "epoch3",
+   "dev_score": 64.434,
+   "word_em": 73.079,
+   "sent_cer": 8.645
+  },
+  {
+   "candidate": "epoch4",
+   "dev_score": 64.482,
+   "word_em": 72.833,
+   "sent_cer": 8.351
+  }
+ ]
+}

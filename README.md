@@ -5,21 +5,27 @@ native script → Roman), for **words and sentences**, in all **12 Dakshina lang
 (bn, gu, hi, kn, ml, mr, pa, sd, si, ta, te, ur).
 
 - Model: [divabhattacharya/gemma-3-1b-it-indic-translit](https://huggingface.co/divabhattacharya/gemma-3-1b-it-indic-translit)
-  (it holds the main model; the round-2 weights, best on test, will replace it once the last run is evaluated)
-- Demo: [Colab notebook](https://colab.research.google.com/github/Divabhattacharya/gemma-indic-transliteration/blob/main/demo.ipynb)
+  (the released C arm; the earlier subword model stays at revision `v1-subword`)
+- Demo: [Colab notebook](https://colab.research.google.com/github/Divabhattacharya/abcdfg/blob/main/demo.ipynb)
   (`demo.ipynb`; a Gradio app for a Hugging Face Space is in `space/`, see section 7)
 - Code: this repository
 - Diagrams of the pipeline, the model and the results: [`docs/overview.pdf`](docs/overview.pdf) (4 pages)
 
-**Headline (Dakshina test split, greedy decoding, 12-language mean), base → best model (round 2):** word exact
-match **2.4 → 52.7 %** (Roman → Indic) and **5.7 → 76.2 %** (Indic → Roman); sentence CER **100.4 → 7.1**
-(Roman → Indic) and **74.9 → 10.7** (Indic → Roman); outputs in the wrong script drop from 28–51 % to under 0.5 %.
+**Headline (Dakshina test split, greedy decoding, 12-language mean), base → released model (C arm):** word exact
+match **2.4 → 59.9 %** (Roman → Indic) and **5.7 → 86.3 %** (Indic → Roman); sentence CER **100.4 → 5.6**
+(Roman → Indic) and **74.9 → 9.5** (Indic → Roman); outputs in the wrong script drop from 28–51 % to 0.02 % or less.
 
-On Roman → Indic words (the only direction with published Dakshina numbers), round 2 is **0.9 points above** the
-Dakshina paper's baseline (Roark et al. 2020: 51.8), **0.3 points below** Aksharantar's Dakshina-only model (53.0),
-and **above the best published Dakshina-only number in 6 of 12 languages** (Kannada +6.1, Malayalam +5.8,
-Sinhala +4.1, Marathi +3.3, Telugu +2.9, Punjabi +0.4). It does **not** reach IndicXlit (60.6), which is trained on
-far more data than Dakshina. Details and caveats: section 4.
+**The one change that mattered: one token per character.** The C arm uses the same data, model and recipe as the
+main model; only the text is cut into single characters instead of Gemma's subword tokens. That alone moved Roman →
+Indic word exact match from 48.7 to 59.9 and Indic → Roman from 76.7 to 86.3, in every language. One visible reason:
+letters from a *different* Indic script inside an output (e.g. Hindi with an Urdu word) fell from 40.2 % of Bengali
+and 28.3 % of Hindi test sentences to 0.1 % and 0.0 % (section 6).
+
+On Roman → Indic words (the only direction with published Dakshina numbers) the C arm is **above the best published
+Dakshina-only number in 11 of 12 languages** (Urdu is 0.1 below) and **6.4 points above it on the mean**. It is
+**0.7 points below IndicXlit** (60.6), which is trained on far more data than Dakshina, and ahead of IndicXlit in 5
+languages (Malayalam +4.2, Sinhala +2.2, Tamil +1.0, Telugu +0.8, Marathi +0.1). So: better than the Dakshina-only
+systems, on par with IndicXlit, not state of the art. Details and caveats: section 4.
 
 ![Pipeline: data, training, selection, evaluation](docs/figures/pipeline.png)
 
@@ -61,14 +67,27 @@ used in both directions. Test set: 80,231 + 30,000 word items and 59,880 sentenc
 - The 262k-word output layer is applied only at answer positions and in chunks, so the full logits tensor is never built.
 - Sentences are seen twice per epoch (they are 9 % of the examples but half of the evaluation).
 - AdamW (β = 0.9, 0.95), learning rate 1e-4, warm-up 100 steps, cosine decay to 10 %, ~65k tokens per step,
-  gradient clip 1.0, 4 epochs (3,928 steps, about 5 hours on one 48 GB L40S GPU).
+  gradient clip 1.0, 4 epochs (3,928 steps, about 5 hours on one 48 GB L40S GPU for the main model).
 - **Model selection on the validation set only**, by a rule fixed before training: mean word exact match minus
   mean sentence CER. Candidates: the weights after epochs 1, 2, 3, 4 and the average of epochs 3 and 4.
-  Validation scores: 49.84, 50.16, 51.86, 51.65 and **52.81 (average of epochs 3 and 4, chosen)**.
-  The test split was scored once, with the chosen weights.
-- Three more variants, each trained from the base model with the same recipe and chosen on validation:
-  - **chat model**: the same recipe, plus 89,745 chat-style noisy copies of the Roman → Indic training inputs
-    of hi, ur, mr, pa (section 5).
+  The test split was scored once per model, with the chosen weights.
+- Four models, each trained from the base model with this recipe and chosen on validation
+  (`results/val_selection_*.json`):
+
+| Model | What is different | Validation score (chosen: average of epochs 3 and 4) |
+|---|---|---|
+| main | Gemma's normal subword tokens | 52.81 |
+| chat model | + 89,745 chat-style noisy copies of the Roman → Indic training inputs of hi, ur, mr, pa (section 5) | 52.70 |
+| round 2 | + 119,941 back-transliterated Wikipedia sentences (below) | 55.43 |
+| **C arm (released)** | **one token per character**, same data as main | **65.44** |
+
+  - **C arm**: one token per character, using the single-character tokens that already exist in Gemma's vocabulary
+    (`namaste` → `n a m a s t e`; a space is Gemma's `▁` token; a character that is not in the vocabulary would be
+    written as its UTF-8 byte tokens). No token or parameter is added. Answers become about 2.8 times longer in
+    tokens (measured on the test references), so training (about 8.4 hours on one RTX 6000 Ada) and generation are slower, and 1,265 training examples
+    are longer than the 640-token limit and skipped (main model: 50). Code: `Segmenter` in
+    `src/common.py`, `--arm C`. Validation scores of its candidates: 63.06, 64.73, 64.43, 64.48 and **65.44**
+    (average of epochs 3 and 4, chosen).
   - **round 2 (back-transliteration)**: the epoch-2 main model romanizes 10,000 native sentences per language
     taken from Dakshina's own Wikipedia *train* text (`native_script_wikipedia/*.wiki-filt.train.text.shuf.txt.gz`:
     unlabelled native-script text that ships with Dakshina). Each pair (model romanization → real native sentence)
@@ -76,15 +95,11 @@ used in both directions. Test set: 80,231 + 30,000 word items and 59,880 sentenc
     pairs are added (4–40 words, no Latin letters), and a new model is trained from the base model. No test leak:
     Dakshina's own README says the romanized (dev/test) sentences were selected from the Wikipedia *validation*
     split, and that train and validation strings come from different Wikipedia pages; on top of that, any sentence
-    equal to a Dakshina dev or test sentence is dropped (`runpod/round2.sh`, `src/backtranslit.py`). Validation picked the average of
-    epochs 3 and 4 again; its validation score is 55.43 (main model: 52.81).
-  - **C**: one token per character, using the single-character tokens that already exist in Gemma's vocabulary
-    (`namaste` → `n a m a s t e`, no new parameters). *(Still training at the time of writing; results will be
-    added here.)*
-- **Compute.** All runs used rented single 48 GB GPUs (Runpod: L40S and RTX 6000 Ada), about 34 GPU-hours in total
-  including data preparation and evaluation. The assignment suggests a free GPU: inference and the demo notebook run on
-  free Colab; training on a free T4 would need LoRA and fewer epochs (Gemma-3 overflows float16, so a T4 has to run
-  float32), with the same method.
+    equal to a Dakshina dev or test sentence is dropped (`runpod/round2.sh`, `src/backtranslit.py`).
+- **Compute.** All runs used rented single 48 GB GPUs (Runpod: L40S and RTX 6000 Ada), about 35 GPU-hours in total
+  including data preparation and evaluation, plus under one hour on a 16 GB GPU to test the release code. The
+  assignment suggests a free GPU: inference and the demo notebook run on free Colab; training on a free T4 would need
+  LoRA and fewer epochs (Gemma-3 overflows float16, so a T4 has to run float32), with the same method.
 
 Gemma-3-1B is a **decoder-only** transformer (there is no encoder): the input sits inside the prompt and the model writes
 the answer token by token. One block of the 26, and the whole stack:
@@ -92,7 +107,7 @@ the answer token by token. One block of the 26, and the whole stack:
 ![Gemma-3-1B decoder-only architecture](docs/figures/model.png)
 
 One training example as the model sees it, with Gemma's normal subword tokens (N, the main model) and one token per
-character (C). The loss is computed on the orange answer tokens only:
+character (C, the released model). The loss is computed on the orange answer tokens only:
 
 ![One training example, two segmentations](docs/figures/tokens.png)
 
@@ -104,7 +119,8 @@ character (C). The loss is computed on the orange answer tokens only:
   every punctuation character (Unicode category P: `, . ? ! " '`, the danda `।`, the Arabic comma `،`) replaced by
   a space; spaces collapsed. Reason: Dakshina romanizations are human-typed, inconsistent in case and
   punctuation (2,578 of 5,000 Hindi dev lines have capitals, 4,364 have punctuation), and this task is about
-  letters. Unnormalised numbers are in `results/*.json` too (e.g. Roman → Indic sentence WER 22.4 normalised, 23.2 raw).
+  letters. Unnormalised numbers are in `results/*.json` too (e.g. main model Roman → Indic sentence WER 22.4
+  normalised, 23.2 raw).
 - **Words**: exact match is correct if the output equals **any** accepted reference (Dakshina lists several
   romanizations per word, and a Roman word can map to several native words); CER is against the closest reference.
   Each test input is counted once.
@@ -115,43 +131,45 @@ character (C). The loss is computed on the orange answer tokens only:
 
 ## 4. Results
 
-12-language means on the Dakshina **test** split (`results/summary.md`; `results/test_compare.md` and
-`results/test_r2_lr1e-4.json` have every language × direction × level):
+12-language means on the Dakshina **test** split (`results/summary.md`; `results/test_*.json` have every
+language × direction × level):
 
-| Level, direction | Metric | Base | Main | Chat | **Round 2** |
-|---|---|---|---|---|---|
-| words, Roman → Indic | exact match ↑ | 2.4 | 48.7 | 48.0 | **52.7** |
-| words, Roman → Indic | CER ↓ | 100.9 | 15.1 | 15.4 | **14.0** |
-| sentences, Roman → Indic | WER ↓ | 111.6 | 22.4 | 23.0 | **19.2** |
-| sentences, Roman → Indic | CER ↓ | 100.4 | 8.5 | 9.0 | **7.1** |
-| words, Indic → Roman | exact match ↑ | 5.7 | **76.7** | 76.4 | 76.2 |
-| words, Indic → Roman | CER ↓ | 63.5 | **5.0** | 5.1 | 5.1 |
-| sentences, Indic → Roman | WER ↓ | 117.3 | 39.8 | 39.9 | 39.8 |
-| sentences, Indic → Roman | CER ↓ | 74.9 | 10.7 | 10.8 | 10.7 |
-| words, Roman → Indic | wrong script / empty ↓ | 45.7 % | 0.4 % | 0.5 % | 0.4 % |
-| sentences, Roman → Indic | wrong script / empty ↓ | 51.5 % | 0.1 % | 0.1 % | 0.1 % |
-| words, Indic → Roman | wrong script / empty ↓ | 29.5 % | 0.2 % | 0.2 % | 0.2 % |
-| sentences, Indic → Roman | wrong script / empty ↓ | 28.2 % | 0.1 % | 0.1 % | 0.1 % |
+| Level, direction | Metric | Base | Main | Chat | Round 2 | **C arm** |
+|---|---|---|---|---|---|---|
+| words, Roman → Indic | exact match ↑ | 2.4 | 48.7 | 48.0 | 52.7 | **59.9** |
+| words, Roman → Indic | CER ↓ | 100.9 | 15.1 | 15.4 | 14.0 | **10.3** |
+| sentences, Roman → Indic | WER ↓ | 111.6 | 22.4 | 23.0 | 19.2 | **16.9** |
+| sentences, Roman → Indic | CER ↓ | 100.4 | 8.5 | 9.0 | 7.1 | **5.6** |
+| words, Indic → Roman | exact match ↑ | 5.7 | 76.7 | 76.4 | 76.2 | **86.3** |
+| words, Indic → Roman | CER ↓ | 63.5 | 5.0 | 5.1 | 5.1 | **2.6** |
+| sentences, Indic → Roman | WER ↓ | 117.3 | 39.8 | 39.9 | 39.8 | **35.6** |
+| sentences, Indic → Roman | CER ↓ | 74.9 | 10.7 | 10.8 | 10.7 | **9.5** |
+| words, Roman → Indic | wrong script / empty ↓ | 45.7 % | 0.4 % | 0.5 % | 0.4 % | **0.0 %** |
+| sentences, Roman → Indic | wrong script / empty ↓ | 51.5 % | 0.1 % | 0.1 % | 0.1 % | **0.02 %** |
+| words, Indic → Roman | wrong script / empty ↓ | 29.5 % | 0.2 % | 0.2 % | 0.2 % | **0.0 %** |
+| sentences, Indic → Roman | wrong script / empty ↓ | 28.2 % | 0.1 % | 0.1 % | 0.1 % | **0.02 %** |
 
-Round 2 gains only in the direction its extra data covers (Roman → Indic): +4.0 word exact match and −3.2 sentence
-WER on the mean, in all 12 languages; Indic → Roman is unchanged (word exact match −0.5). The same pattern was seen on validation first.
+The C arm is the best model on every row. Against the main model (same data) it gains in every language on both word
+metrics in both directions; of the 96 language × metric cells it is behind in only four, all sentence cells: Roman →
+Indic WER for Urdu (18.9 → 19.9), Roman → Indic CER for Punjabi and Urdu, and Indic → Roman CER for Sindhi. Round 2 gains only in the direction its extra data covers (Roman → Indic: +4.0 word
+exact match over the main model), so the two ideas are independent and could be combined (section 8).
 
-Main model, per language (round 2 per language: `results/summary.md`):
+C arm, per language (all eight metrics: `results/summary.md`):
 
 | lang | words R→I EM ↑ | words I→R EM ↑ | sent. R→I WER ↓ | sent. R→I CER ↓ | sent. I→R WER ↓ | sent. I→R CER ↓ |
 |---|---|---|---|---|---|---|
-| bn | 35.8 | 67.6 | 29.0 | 14.5 | 40.1 | 11.6 |
-| gu | 45.7 | 83.0 | 14.1 | 4.9 | 49.5 | 13.4 |
-| hi | 42.7 | 73.8 | 18.7 | 10.2 | 28.9 | 9.0 |
-| kn | 67.5 | 90.8 | 19.8 | 6.0 | 27.8 | 5.4 |
-| ml | 58.5 | 85.0 | 30.3 | 8.1 | 49.4 | 9.1 |
-| mr | 49.7 | 82.5 | 24.0 | 9.4 | 31.7 | 7.5 |
-| pa | 39.5 | 74.6 | 17.2 | 6.7 | 40.6 | 13.5 |
-| sd | 36.7 | 58.8 | 17.6 | 7.6 | 45.0 | 15.8 |
-| si | 58.2 | 91.6 | 24.2 | 6.6 | 33.1 | 7.1 |
-| ta | 58.1 | 76.6 | 29.7 | 9.6 | 49.9 | 10.4 |
-| te | 64.5 | 75.6 | 25.0 | 7.8 | 39.7 | 8.5 |
-| ur | 27.5 | 60.3 | 18.9 | 10.5 | 41.6 | 17.4 |
+| bn | 55.2 | 86.2 | 15.9 | 4.6 | 32.3 | 7.0 |
+| gu | 55.9 | 89.7 | 9.9 | 3.4 | 44.8 | 12.6 |
+| hi | 60.5 | 87.6 | 13.0 | 5.1 | 26.3 | 7.0 |
+| kn | 76.6 | 95.3 | 15.4 | 4.0 | 23.1 | 4.8 |
+| ml | 67.7 | 93.1 | 23.1 | 4.7 | 45.1 | 7.7 |
+| mr | 65.0 | 91.4 | 14.8 | 3.8 | 25.9 | 4.9 |
+| pa | 43.8 | 83.0 | 16.8 | 6.9 | 38.6 | 13.1 |
+| sd | 46.2 | 69.5 | 14.5 | 6.7 | 42.9 | 16.2 |
+| si | 66.1 | 97.2 | 21.1 | 5.3 | 30.6 | 7.0 |
+| ta | 69.1 | 86.0 | 19.8 | 4.8 | 44.3 | 8.5 |
+| te | 74.2 | 85.0 | 18.9 | 5.2 | 34.9 | 8.3 |
+| ur | 38.3 | 71.5 | 19.9 | 12.8 | 38.8 | 16.4 |
 
 **Against published numbers** (Roman → Indic words, top-1; `results/sota_reference.md`). The Aksharantar paper
 (Madhani et al., arXiv 2205.03018, Table 11) lists 12-language means of 51.83 for Roark et al. (2020) and 52.97 for
@@ -160,32 +178,40 @@ its own multilingual model trained on Dakshina only.
 | Roman → Indic words, 12-language mean | exact match |
 |---|---|
 | IndicXlit (Aksharantar corpus, far more data; beam 4 + word LM) | 60.58 |
+| **this work, C arm (released)** | **59.88** |
 | best Dakshina-only number per language (better of the two rows below) | 53.51 |
 | Aksharantar multilingual, Dakshina only | 52.97 |
-| **this work, round 2** | **52.71** |
+| this work, round 2 | 52.71 |
 | Roark et al. 2020 (Dakshina paper) | 51.83 |
 | this work, main model | 48.71 |
 
-Round 2 is above the better of the two Dakshina-only systems in 6 of 12 languages: Kannada (+6.1), Malayalam (+5.8),
-Sinhala (+4.1), Marathi (+3.3), Telugu (+2.9) and Punjabi (+0.4); furthest behind in Bengali (−9.8), Urdu (−9.1) and
-Hindi (−6.0). Against IndicXlit it is ahead only in Malayalam (+0.5). Not verified: whether those papers count test
-items exactly as done here, and whether the Roark et al. numbers are on Dakshina's test or dev split (the Aksharantar
-table labels them test). So the fair summary is "on par with published Dakshina-only systems", not "state of the art".
+The C arm is above the better of the two Dakshina-only systems in 11 of 12 languages, by +1.5 (Punjabi) to +13.9
+(Marathi); Urdu is the exception (−0.1). Against IndicXlit it is ahead in Malayalam (+4.2), Sinhala (+2.2), Tamil
+(+1.0), Telugu (+0.8) and Marathi (+0.1), within 0.6 in Bengali, Hindi and Kannada, and furthest behind in Gujarati
+(−6.2) and Urdu (−3.8). Not verified: whether those papers count test items exactly as done here, and whether the
+Roark et al. numbers are on Dakshina's test or dev split (the Aksharantar table labels them test). So the fair summary
+is "above the published Dakshina-only systems and on par with IndicXlit", not "state of the art".
 
 ![Roman to Indic word exact match per language](docs/figures/results_r2i_words.png)
 For Indic → Roman and for sentences there is no published row in that table, so no claim is made either way.
 
 **Checks done on the evaluation itself**
 
-- The same model (main) run with a second engine (MLX on a laptop instead of vLLM) gives the same word exact match on a random
+- The C arm's word exact match was recomputed independently from the raw prediction file (same 229,991 test items and
+  the same references as the main model's), with the same ordering C > round 2 > main. The chat-set scorer
+  reproduced the earlier round-2 chat scores exactly.
+- The release code (model card, demo) was checked against the evaluated outputs on 288 test items (6 per language,
+  direction and level): prompt token ids identical to training on 288 of 288, outputs identical on 281 of 288 (the
+  other 7 are long sentences where bfloat16 rounding differs between transformers and vLLM).
+- The main model run with a second engine (MLX on a laptop instead of vLLM) gives the same word exact match on a random
   sample of 200 Hindi test words (41.0 vs 41.0 %, 198 of 200 outputs identical).
-- Treating spelling variants as equal (nukta, chandrabindu/anusvara, short/long vowels) would raise Hindi word exact
-  match by at most 6.8 points: the gap to published numbers is not a scoring artefact.
+- Treating spelling variants as equal (nukta, chandrabindu/anusvara, short/long vowels) would raise the main model's
+  Hindi word exact match by at most 6.8 points: the gap between models is not a scoring artefact.
 
-**Script-constrained decoding (main model, validation only).** Some outputs contain letters of a *different* Indic script
-(section 6). Forbidding, at each decoding step, tokens that contain a letter of a script other than the target script
-or Latin (`--constrain other_script` in `src/infer.py`) changes the validation Roman → Indic means as follows; no
-language gets worse:
+**Script-constrained decoding (main model, validation only).** Some main-model outputs contain letters of a
+*different* Indic script (section 6). Forbidding, at each decoding step, tokens that contain a letter of a script
+other than the target script or Latin (`--constrain other_script` in `src/infer.py`) changes the validation Roman →
+Indic means as follows; no language gets worse:
 
 | validation, Roman → Indic | unconstrained | constrained |
 |---|---|---|
@@ -193,8 +219,8 @@ language gets worse:
 | sentences, WER ↓ | 22.37 | 22.10 |
 | sentences, CER ↓ | 8.65 | 8.30 (Bengali 14.9 → 13.5) |
 
-The test numbers above are **unconstrained**; the constrained setting has not been run on test yet
-(`results/mask_val_report.md`).
+The C arm makes this almost unnecessary: its outputs hardly ever contain such letters (section 6). All test numbers
+above are **unconstrained** (`results/mask_val_report.md`).
 
 ## 5. Real chat text ("kl mil rhe h kya bro, 5 bje?")
 
@@ -208,77 +234,96 @@ Dakshina's romanizations are careful, full spellings typed by annotators. Real c
 2. **30 Hindi chat lines written for this test** (`data_extra/chat_real_hi.tsv`; written with the AI assistant, see
    section 10), e.g. the example from the task. They imitate chat typing; they are not collected from real users.
 
-| Roman → Indic, WER ↓ (CER) | Base | Main | Round 2 | **Chat model** |
-|---|---|---|---|---|
-| synthetic chat, Hindi | 96.8 (80.3) | 32.1 (18.8) | 31.5 (18.0) | **21.9 (12.8)** |
-| synthetic chat, Marathi | 100.5 (83.3) | 41.3 (19.4) | 39.2 (18.7) | **27.9 (11.6)** |
-| synthetic chat, Punjabi | 102.0 (90.0) | 27.3 (11.2) | 25.6 (10.2) | **18.5 (7.2)** |
-| synthetic chat, Urdu | 118.0 (124.3) | 32.8 (17.8) | 32.0 (17.7) | **25.8 (15.9)** |
-| 30 Hindi chat lines | 65.8 (76.1) | 31.6 (17.9) | 38.6 (23.7) | **27.2 (15.7)** |
+| Roman → Indic, WER ↓ (CER) | Base | Main | Round 2 | C arm | **Chat model** |
+|---|---|---|---|---|---|
+| synthetic chat, Hindi | 96.8 (80.3) | 32.1 (18.8) | 31.5 (18.0) | 27.5 (10.6) | **21.9 (12.8)** |
+| synthetic chat, Marathi | 100.5 (83.3) | 41.3 (19.4) | 39.2 (18.7) | 31.5 (9.6) | **27.9 (11.6)** |
+| synthetic chat, Punjabi | 102.0 (90.0) | 27.3 (11.2) | 25.6 (10.2) | 26.6 (10.3) | **18.5 (7.2)** |
+| synthetic chat, Urdu | 118.0 (124.3) | 32.8 (17.8) | 32.0 (17.7) | 29.6 (14.7) | **25.8 (15.9)** |
+| 30 Hindi chat lines | 65.8 (76.1) | 31.6 (17.9) | 38.6 (23.7) | 30.4 (12.0) | **27.2 (15.7)** |
 
 On clean Dakshina text the main model breaks down from WER 18.7 (Hindi) to 32.1 on the synthetic chat version of
 the same sentences. The chat model, trained with the same noise rules on *training* inputs, recovers most of that
 (21.9) while costing little on clean text (test Roman → Indic sentence WER 22.4 → 23.0). The rules are the same family
 as the synthetic test, so this test flatters it; on the 30 chat lines the gain is smaller (31.6 → 27.2), and only 5 of
-30 lines come out exactly right for either model (base: 1).
+30 lines come out exactly right for the main model, the chat model or the C arm (base: 1).
 
-**Round 2 is a trade-off.** It is the best model on clean Dakshina text and slightly better than the main model on
-synthetic chat, but clearly worse on the 30 chat lines (WER 38.6 vs 31.6): on several lines it rewrites the input into
-fluent but wrong Hindi (`kl mil rhe h kya bro, 5 bje?` → क्ल मिलेंगीं date?, `meeting kal subah 10 baje hai` →
-मीटिंग नीति से सुबह 10 बजे है). Its extra inputs are clean romanizations written by a model, so it learned nothing about
-chat spellings. A plausible reason for the rewrites, not tested: 120k fluent Wikipedia targets make it lean more on its
-own idea of a likely Hindi sentence when the input is unusual. 30 lines are few, so this is a warning sign, not a
-measurement.
+**The C arm on chat: best letters, not best words.** It has the lowest CER on the 30 lines (12.0) and on synthetic
+Hindi, Marathi and Urdu, but a higher WER than the chat model. It writes exactly the letters it is given: `kl` → केएल,
+`h` → ह or एच, `mai` → माई, `acha` → अचा. Every letter is a faithful transliteration, but a chat reader means कल, है,
+मैं, अच्छा. The chat model learned those expansions from its noisy training inputs; the C arm never saw them. Both
+ideas fit in one training run (section 8).
+
+**Round 2 is a trade-off.** It is better than the main model on clean Dakshina text and on synthetic chat, but clearly
+worse on the 30 chat lines (WER 38.6 vs 31.6): on several lines it rewrites the input into fluent but wrong Hindi
+(`kl mil rhe h kya bro, 5 bje?` → क्ल मिलेंगीं date?, `meeting kal subah 10 baje hai` → मीटिंग नीति से सुबह 10 बजे है). Its extra
+inputs are clean romanizations written by a model, so it learned nothing about chat spellings. A plausible reason for
+the rewrites, not tested: 120k fluent Wikipedia targets make it lean more on its own idea of a likely Hindi sentence
+when the input is unusual. 30 lines are few, so this is a warning sign, not a measurement.
 
 Real outputs (greedy):
 
-| input | reference | main | chat model |
-|---|---|---|---|
-| kl mil rhe h kya bro, 5 bje? | कल मिल रहे हैं क्या ब्रो, 5 बजे? | **क्लिक** मिल रहे हैं क्या **Bro**, 5 **Bजे**? | कल मिल रहे हैं क्या **बोरो**, 5 **बजाे**? |
-| kitne bje aayega tu | कितने बजे आएगा तू | कितने **भूजे** आयेगा तू | कितने बजे आयेगा तू |
-| mai ghar pe hu abhi | मैं घर पे हूँ अभी | **नई** घर पे हु अभी | मैं घर **पर** हूँ अभी |
-| mera net slow chal rha h | मेरा नेट स्लो चल रहा है | मेरे **નેಟ್ স্लो** चल रहा हूँ | **मेरानेट टॉलो** चल रहा है |
-| exam kb h tera | एग्ज़ाम कब है तेरा | एक्सजाम **kb ह tera** | **परीक्षा** कब है तेरा |
-| kal se gym shuru krunga pakka | कल से जिम शुरू करूँगा पक्का | कल से जिम शुरू **करना पड़ाका** | कल से जिम शुरू करूँगा **পাকিস্তানি** |
+| input | reference | main | chat model | C arm |
+|---|---|---|---|---|
+| kl mil rhe h kya bro, 5 bje? | कल मिल रहे हैं क्या ब्रो, 5 बजे? | **क्लिक** मिल रहे हैं क्या **Bro**, 5 **Bजे**? | कल मिल रहे हैं क्या **बोरो**, 5 **बजाे**? | **केएल** मिल रहे **एच** क्या ब्रो, 5 **बीजे**? |
+| kitne bje aayega tu | कितने बजे आएगा तू | कितने **भूजे** आयेगा तू | कितने बजे आयेगा तू | कितने बजे आयेगा तू |
+| mai ghar pe hu abhi | मैं घर पे हूँ अभी | **नई** घर पे हु अभी | मैं घर **पर** हूँ अभी | **माई** घर पे हूँ अभी |
+| mera net slow chal rha h | मेरा नेट स्लो चल रहा है | मेरे **નેಟ್ স্लो** चल रहा हूँ | **मेरानेट टॉलो** चल रहा है | मेरा नेट स्लो चल रहा **ह** |
+| exam kb h tera | एग्ज़ाम कब है तेरा | एक्सजाम **kb ह tera** | **परीक्षा** कब है तेरा | **एक्साम केबी एच टेरा** |
+| kal se gym shuru krunga pakka | कल से जिम शुरू करूँगा पक्का | कल से जिम शुरू **करना पड़ाका** | कल से जिम शुरू करूँगा **পাকিস্তানি** | कल से जिम शुरू **कृंग** पक्का |
+
+(`आयेगा`/`आएगा` are both common spellings; the scorer counts it as one word error.)
 
 **Why it breaks, and where**
 
 - **Vowel-dropped words become other words.** `kl` → क्लिक ("click"), `bje` → भूजे, `kb` → बीके: the main model never
-  saw these spellings, so it maps them to the closest thing it knows. Chat-style training fixes most of these.
+  saw these spellings, so it maps them to the closest thing it knows. Chat-style training fixes most of these; the
+  C arm instead spells them out letter by letter.
 - **English words stay in Latin script or get translated.** The main model often copies `Bro`, `sorry`, `total`,
   `assignment` unchanged; the chat model sometimes *translates* instead (`exam` → परीक्षा; `happy birthday` → हैप्पी பிறந்த दिन, translated and partly in Tamil letters).
   Dakshina has very few English loanwords in chat form, and the base model's habit to translate comes back.
-- **Letters from other scripts.** `net slow` comes out in Gujarati, Kannada and Bengali letters; `pakka` becomes a
-  Bengali-script word ("Pakistani"). The 12 languages share one model, and with short, unusual inputs the model drifts
-  into another script.
+- **Letters from other scripts** in the subword models: `net slow` comes out in Gujarati, Kannada and Bengali letters;
+  `pakka` becomes a Bengali-script word ("Pakistani"). The 12 languages share one model, and with short, unusual inputs
+  the model drifts into another script. The C arm does not show this (section 6).
 - **Numbers next to words** (`5 bje` → `5 Bजे`): mixed Latin/Indic output inside one word.
 
 **How to fix it**
 
 1. Chat-style input noise in training (done: the chat model above; −10 WER points on synthetic chat Hindi).
-2. Script-constrained decoding (done on validation, section 4): it removes the wrong-script letters directly.
+2. One token per character (done: the C arm) removes the wrong-script letters; combined with (1) it should keep the
+   chat model's word expansions and the C arm's letter accuracy (not run yet).
 3. Loanword data: pairs of English words in Roman and native script (e.g. `office` → ऑफिस), so the model learns to
    transliterate, not translate or copy, English words.
 4. Real chat data with several accepted spellings per word, both for training and for a larger test set; 30 lines are
    enough to see the failure modes, not to rank models.
 
-## 6. Common errors (main model, test split)
+## 6. Common errors (test split)
 
-- **Letters of another Indic script inside the output.** Share of Roman → Indic outputs with at least one letter
-  from a script other than the target (Latin not counted): sentences Bengali 40.2 %, Hindi 28.3 %, Tamil 19.6 %,
-  Marathi 16.8 %; words 3.8 % (Bengali), 2.8 % (Hindi), ≤ 1.8 % elsewhere. Example: `mujhe kal subah dilli jana hai` →
-  मुझे कल सुबह दिल्ली جانا है (`jana` in Urdu letters). The "wrong script" metric above only flags outputs that are *mostly* in the wrong script, so it
-  missed this. Script-constrained decoding is the cheap fix (section 4).
-- **A real word instead of a transliteration.** `ganthon` → गंभीर (reference गांठों), `bhupsingh` → भुव्यक्ति. The model
-  prefers words it knows.
+- **Letters of another Indic script inside the output: a subword problem, gone with characters.** Share of Roman →
+  Indic test outputs with at least one letter from a script other than the target (Latin not counted):
+
+  | | Bengali sent. | Hindi sent. | Tamil sent. | Marathi sent. | Urdu sent. | worst language, words |
+  |---|---|---|---|---|---|---|
+  | main model (subword) | 40.2 % | 28.3 % | 19.6 % | 16.8 % | 6.8 % | 3.8 % (Bengali) |
+  | C arm (characters) | 0.1 % | 0.0 % | 0.3 % | 0.0 % | 0.3 % | 0.0 % |
+
+  Example (main model): `mujhe kal subah dilli jana hai` → मुझे कल सुबह दिल्ली جانا है (`jana` in Urdu letters).
+  A plausible explanation, not tested directly: Gemma's vocabulary has whole-word tokens in every script (جانا is one
+  token), so one wrong choice puts a whole foreign word into the output; with one character per step the model only
+  ever picks single letters, which it has seen in the right script millions of times. This is also where the C arm
+  gains most against the main model (Bengali Roman → Indic word exact match 35.8 → 55.2).
+- **Vowel length and the virama (C arm).** Many remaining Roman → Indic word errors change one vowel sign or the
+  virama: in Bengali the top edits are an added or dropped `া` (8 % and 7 % of edits) and an added `্` (5 %); in
+  Gujarati `ા` and `િ`/`ી`. Roman spellings often do not mark vowel length (`aabohava` → આબોહાવ, reference આબોહવા).
+  Per-language error lists: `results/errors_c_lr1e-4.md`.
+- **A real word instead of a transliteration (main model).** `ganthon` → गंभीर (reference गांठों), `bhupsingh` →
+  भुव्यक्ति. The model prefers words it knows.
 - **Ambiguous romanizations.** Bengali `shelfish` → সেলফিশ where the reference is সেলফিস; `chapola` → চাপলা vs চপলা.
-  Annotators write s/sh and a/o loosely, so the input does not determine the answer. This is part of why Bengali is
-  the weakest language relative to published systems.
-- **Dropped syllables in long words.** `osthisandhite` → অধিসংধিতে (reference অস্থিসন্ধিতে), `sikarpur` → সিকপুর.
-- **Urdu and Sindhi are the hardest** (Roman → Indic word exact match 27.5 and 36.7): the Arabic script usually does
-  not write short vowels, so Roman → Urdu must decide which vowels to drop, and Urdu → Roman must guess them.
-- **Indic → Roman sentence WER looks high (39.8)** partly because each test sentence has one reference romanization
-  while several are valid (`mein`/`me`, `hai`/`hain`); CER (10.7) is the fairer number for this direction.
+  Annotators write s/sh and a/o loosely, so the input does not determine the answer.
+- **Urdu and Sindhi are the hardest** (C arm Roman → Indic word exact match 38.3 and 46.2): the Arabic script usually
+  does not write short vowels, so Roman → Urdu must decide which vowels to drop, and Urdu → Roman must guess them.
+- **Indic → Roman sentence WER looks high (35.6 for the C arm)** partly because each test sentence has one reference
+  romanization while several are valid (`mein`/`me`, `hai`/`hain`); CER (9.5) is the fairer number for this direction.
 
 ## 7. What did not work / limitations
 
@@ -287,9 +332,9 @@ Real outputs (greedy):
   would have taken 8–9 hours. It was stopped; no reranked number is reported.
 - **Only one learning rate (1e-4) was run to completion.** An earlier run with other settings on a university cluster
   was lost when the cluster access ended; all reported numbers come from the runs in `runpod/`.
-- Roman → Indic words: round 2 is on par with published Dakshina-only systems on average, but 6–10 points behind in
-  Bengali, Urdu and Hindi, and 7.9 points behind IndicXlit (section 4).
-- Round 2 is worse than the main model on the 30 chat lines (section 5), so no single model is best at everything.
+- The C arm is 0.7 points below IndicXlit on the mean and 3.5–6.2 points behind it in Gujarati, Urdu and Punjabi.
+- The C arm is slower to run: about 2.8 times more answer tokens than the subword model.
+- No single model is best at everything: the C arm on clean text, the chat model on chat text (section 5).
 - The real chat set has 30 lines and one reference each; the synthetic chat set uses the same rules as the chat
   model's training noise.
 - A Gradio Space (`space/`) is included but not deployed: Hugging Face now requires a paid plan for Gradio Spaces on
@@ -297,36 +342,37 @@ Real outputs (greedy):
 
 ## 8. Next steps
 
-1. One model for both: round 2's back-translated data plus the chat model's noise in the same training run.
-2. Run script-constrained decoding on the test set and make it the default for Roman → Indic.
+1. One model for everything: the C arm's character tokens plus the chat model's noise and round 2's back-transliterated
+   data in the same training run (the three gains come from different places, so they should add up; not tested).
+2. Check script-constrained decoding and beam search on the C arm (validation first).
 3. Cheaper reranking: 4-beam n-best only for Roman → Indic *words*, rescored with a word unigram LM from Dakshina's
    training text (IndicXlit reports large gains from this).
 4. Loanword and real chat data (section 5), and a larger real chat test set with several references per line.
-5. Per-language attention to Bengali, Urdu and Hindi, where the gap to published systems is largest.
-6. Distil to a smaller model, or quantize, for on-device use.
+5. Per-language work on Urdu, Sindhi and Gujarati, where the gap to IndicXlit is largest.
+6. Faster generation for the C arm: speculative decoding or a smaller model distilled from it.
 
 ## 9. Reproduce
 
 ```bash
 python src/data.py --dakshina dakshina_dataset_v1.0 --out data
 python src/train.py --tokenizer_json <gemma tokenizer.json> --train data/train.jsonl --val data/val.jsonl \
-    --out runs/n_lr1e-4 --arm N --lr 1e-4 --epochs 4 --sentence_weight 2
-python src/avg_ckpt.py runs/n_lr1e-4/avg34 runs/n_lr1e-4/epoch3 runs/n_lr1e-4/epoch4   # average of epochs 3 and 4
-python src/infer.py --model runs/n_lr1e-4/avg34 --tokenizer_json <...> --arm N --data data/test.jsonl --out preds/test.jsonl
-python src/evaluate.py --pred base=preds/base_test.jsonl --pred main=preds/test.jsonl --out results/test
-# round 2: back-transliterate Wikipedia train sentences with the epoch-2 model, then train again from the base model
+    --out runs/c_lr1e-4 --arm C --lr 1e-4 --epochs 4 --sentence_weight 2          # released model (--arm N: main model)
+python src/avg_ckpt.py runs/c_lr1e-4/avg34 runs/c_lr1e-4/epoch3 runs/c_lr1e-4/epoch4   # average of epochs 3 and 4
+python src/infer.py --model runs/c_lr1e-4/avg34 --tokenizer_json <...> --arm C --data data/test.jsonl --out preds/test.jsonl
+python src/evaluate.py --pred base=preds/base_test.jsonl --pred c=preds/test.jsonl --out results/test
+# round 2: back-transliterate Wikipedia train sentences with the epoch-2 main model, then train again from the base model
 python src/backtranslit.py --model runs/n_lr1e-4/epoch2 --tokenizer_json <...> --arm N \
     --dakshina dakshina_dataset_v1.0 --data_dir data --per_lang 10000 --out data/synth_r2i.jsonl
 cat data/train.jsonl data/synth_r2i.jsonl > data/train_r2.jsonl   # then the same train / select / test steps
-# tables and diagrams (needs tectonic and the macOS font Kohinoor Devanagari)
-python docs/make_numbers.py && tectonic docs/overview.tex && tectonic docs/figures.tex
+# tables, model card and diagrams (diagrams need tectonic and the macOS font Kohinoor Devanagari)
+python docs/make_numbers.py && python hf/make_model_card.py && tectonic docs/overview.tex && tectonic docs/figures.tex
 ```
 
 `runpod/` has the exact pipeline that produced the numbers (one 48 GB GPU per pod): `setup_pod.sh` (environment,
 data download with checksums), `pipe.sh` (train → validation → selection → test → evaluation), `launch.sh`,
 `round2.sh`. Versions: torch 2.14.0, transformers 5.22.2, vLLM 0.34.0. Test predictions of every model are in the
 Hugging Face model repository under `eval/`. `runpod/mac_sync.sh` copies each pod's outputs into a local `runpod_results/`
-folder (not in git); `hf/make_model_card.py` and `tools/mask_val_mlx.py` read from there.
+folder (not in git); `tools/mask_val_mlx.py` reads from there.
 
 ## 10. What AI wrote
 
@@ -334,7 +380,7 @@ AI use was allowed for this assignment; this section says what was written by AI
 
 - **Written by an AI assistant (Claude, by Anthropic):** the code in `src/`, `runpod/`, `tests/`, `space/` and
   `demo.ipynb`; the chat-noise rules; the 30 chat lines and their reference transliterations in
-  `data_extra/chat_real_hi.tsv`; the error analysis scripts; the model card; the overview document, its diagrams and
-  `docs/make_numbers.py`; and the drafts of this README.
+  `data_extra/chat_real_hi.tsv`; the error analysis scripts; the model card and `hf/make_model_card.py`; the overview
+  document, its diagrams and `docs/make_numbers.py`; and the drafts of this README.
   The assistant also ran the experiments on the rented GPUs and computed the tables from the evaluation outputs.
 - **TODO (Diva): what I decided, checked or changed myself, in my own words.**

@@ -14,4 +14,5 @@ models:
 ---
 
 Demo of a full fine-tune of `google/gemma-3-1b-it` for Roman <-> Indic transliteration in the 12 Dakshina
-languages (one model, both directions). Model: divabhattacharya/gemma-3-1b-it-indic-translit.
+languages (one model, both directions, one token per character). Model:
+divabhattacharya/gemma-3-1b-it-indic-translit.

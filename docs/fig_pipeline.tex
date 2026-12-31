@@ -19,7 +19,7 @@
      vLLM, greedy decoding\\words: EM, CER\\sentences: WER, CER};
   \node[box=ceval,text width=3.75cm,below=6mm of sel.south east,anchor=north east] (chat) {\textbf{Chat tests}\\
      synthetic chat (hi, mr, pa, ur)\\+ 30 Hindi chat lines\\(\emph{kl mil rhe h kya bro, 5 bje?})};
-  \node[box=cvar,text width=3.3cm] (carm) at ($(prompt.center)+(-6.5,0)$) {\textbf{C arm}: one token per character,
+  \node[box=cvar,text width=3.3cm] (carm) at ($(prompt.center)+(-6.5,0)$) {\textbf{C arm, the released model}: one token per character,
      using tokens Gemma already has};
   \node[box=cvar,text width=3.3cm] (cnoise) at ($(ex.center)+(-6.5,-0.3)$) {\textbf{Chat model}: chat-style noise on
      R$\to$I inputs (\emph{nahi}$\to$\emph{nhi}, \emph{kal}$\to$\emph{kl}) for hi, mr, pa, ur};
