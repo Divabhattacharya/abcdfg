@@ -202,7 +202,9 @@ For Indic → Roman and for sentences there is no published row in that table, s
   reproduced the earlier round-2 chat scores exactly.
 - The release code (model card, demo) was checked against the evaluated outputs on 288 test items (6 per language,
   direction and level): prompt token ids identical to training on 288 of 288, outputs identical on 281 of 288 (the
-  other 7 are long sentences where bfloat16 rounding differs between transformers and vLLM).
+  other 7 are long sentences where bfloat16 rounding differs between transformers and vLLM). With Gemma's normal
+  tokenizer instead (`apply_chat_template`, subword input) the output equals the character-split output on only 10
+  of the 288 items, so the character-split prompt is required.
 - The main model run with a second engine (MLX on a laptop instead of vLLM) gives the same word exact match on a random
   sample of 200 Hindi test words (41.0 vs 41.0 %, 198 of 200 outputs identical).
 - Treating spelling variants as equal (nukta, chandrabindu/anusvara, short/long vowels) would raise the main model's

@@ -185,6 +185,8 @@ The prompt is Gemma's chat template with the instruction above; only the text to
 is split into characters. Checked on 288 test items (6 per language, direction and level): the prompt token ids
 are identical to the training code's on 288 of 288, and the outputs equal the evaluated outputs on 281 of 288
 (the other 7 are long sentences where bfloat16 rounding differs between transformers and vLLM).
+**Do not use `tokenizer.apply_chat_template`**: with normal subword input the output equals the character-split
+output on only 10 of the same 288 items.
 Language codes: bn gu hi kn ml mr pa sd si ta te ur. Use float32 on GPUs without bfloat16 (e.g. a Colab T4):
 Gemma-3 overflows in float16.
 
