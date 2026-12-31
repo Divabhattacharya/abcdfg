@@ -63,6 +63,9 @@ One model, both directions (real outputs of this model, greedy decoding):
 Languages: Bengali, Gujarati, Hindi, Kannada, Malayalam, Marathi, Punjabi, Sindhi, Sinhala, Tamil,
 Telugu, Urdu (the 12 languages of the Dakshina dataset). Works on single words and on sentences.
 
+* Code, full results and error analysis: [github.com/Divabhattacharya/gemma-indic-transliteration](https://github.com/Divabhattacharya/gemma-indic-transliteration)
+* Every test and validation prediction behind the numbers below: the `eval/` folder of this repository.
+
 ## Training data (Dakshina only)
 
 * Words: `lexicons/*.translit.sampled.train.tsv`, used in both directions (word validation items are
