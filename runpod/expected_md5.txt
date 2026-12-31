@@ -1,0 +1,6 @@
+9bb706f600195aa581474c365ff0b088  data/chat_real_hi.jsonl
+10eb185cb7550e218bd02e934d9ef8cc  data/chat_test.jsonl
+3d99dea68ee082b56a71633d153b589a  data/test.jsonl
+5236be7d38413cc87b75a05c64763fb9  data/train.jsonl
+92bde66b9c90860b2ea51c4f4fe01ac1  data/val.jsonl
+af204913d49b2df20dbe23966ca6e3da  data/stats.json

@@ -1,0 +1,11 @@
+dakshina_raw/
+data_local/
+data/
+runs/
+preds/
+lm/
+hf_cache/
+__pycache__/
+*.pyc
+.DS_Store
+runpod_results/
