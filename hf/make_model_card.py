@@ -274,7 +274,7 @@ subword model is how the text is cut into tokens.
 ## AI assistance
 
 The training, inference and evaluation code and this model card were written with the help of an AI
-assistant (Claude, by Anthropic). See the GitHub repository's README for what was written by AI.
+assistant. See the GitHub repository's README for what was written by AI.
 """
 os.makedirs("hf/model_card", exist_ok=True)
 open("hf/model_card/README.md", "w").write(card)

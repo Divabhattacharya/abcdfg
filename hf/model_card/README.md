@@ -222,4 +222,4 @@ subword model is how the text is cut into tokens.
 ## AI assistance
 
 The training, inference and evaluation code and this model card were written with the help of an AI
-assistant (Claude, by Anthropic). See the GitHub repository's README for what was written by AI.
+assistant. See the GitHub repository's README for what was written by AI.

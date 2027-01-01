@@ -441,7 +441,7 @@ CC BY-SA 4.0 (Roark et al., 2020).
 
 AI use was allowed for this assignment; this section says what was written by AI.
 
-- **Written by an AI assistant (Claude, by Anthropic):** the code in `src/`, `runpod/`, `tests/`, `tools/`, `space/` and
+- **Written by an AI assistant:** the code in `src/`, `runpod/`, `tests/`, `tools/`, `space/` and
   `demo.ipynb`; the chat-noise rules; the 30 chat lines and their reference transliterations in
   `data_extra/chat_real_hi.tsv`; the error analysis scripts; the model card and `hf/make_model_card.py`; the overview
   document, its diagrams and `docs/make_numbers.py`; and the drafts of this README.
