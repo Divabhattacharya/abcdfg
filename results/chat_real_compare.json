@@ -37,5 +37,31 @@
    "format_fail": 0.0,
    "hit_max_tokens": 0.0
   }
+ },
+ "round2": {
+  "hi|r2i|sentence": {
+   "n": 30,
+   "exact_match": 20.0,
+   "cer": 23.692307692307693,
+   "wer": 38.607594936708864,
+   "raw_exact_match": 20.0,
+   "raw_cer": 23.484848484848484,
+   "raw_wer": 38.607594936708864,
+   "format_fail": 6.666666666666667,
+   "hit_max_tokens": 0.0
+  }
+ },
+ "c_arm": {
+  "hi|r2i|sentence": {
+   "n": 30,
+   "exact_match": 16.666666666666668,
+   "cer": 12.01848998459168,
+   "wer": 30.379746835443036,
+   "raw_exact_match": 16.666666666666668,
+   "raw_cer": 11.836115326251896,
+   "raw_wer": 30.379746835443036,
+   "format_fail": 0.0,
+   "hit_max_tokens": 0.0
+  }
  }
 }

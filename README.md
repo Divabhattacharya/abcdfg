@@ -145,8 +145,8 @@ character (C, the released model). The loss is computed on the orange answer tok
 
 ## 4. Results
 
-12-language means on the Dakshina **test** split (`results/summary.md`; `results/test_*.json` have every
-language × direction × level):
+12-language means on the Dakshina **test** split (`results/summary.md`; per-language tables of all five models in
+[`results/test_compare.md`](results/test_compare.md); `results/test_*.json` have every language × direction × level):
 
 | Level, direction | Metric | Base | Main | Chat | Round 2 | **C arm** |
 |---|---|---|---|---|---|---|
@@ -412,7 +412,9 @@ for S in test chat_test chat_real_hi; do
 done
 
 # 4. scores and error report
-python src/evaluate.py --pred base=preds/test_base.jsonl --pred c_lr1e-4=preds/test_c_lr1e-4.jsonl --out results/test
+python src/evaluate.py --pred base=preds/test_base.jsonl --out results/test_base
+python src/evaluate.py --pred c_lr1e-4=preds/test_c_lr1e-4.jsonl --out results/test_c_lr1e-4   # same for the other models
+python tools/compare_tables.py     # joins the stored scores into results/*_compare.md (all five models)
 python src/errors.py preds/test_c_lr1e-4.jsonl --out results/errors_c_lr1e-4.md
 
 # round 2: back-transliterate Wikipedia train sentences with the epoch-2 subword model, then train again from the base model
@@ -439,7 +441,7 @@ CC BY-SA 4.0 (Roark et al., 2020).
 
 AI use was allowed for this assignment; this section says what was written by AI.
 
-- **Written by an AI assistant (Claude, by Anthropic):** the code in `src/`, `runpod/`, `tests/`, `space/` and
+- **Written by an AI assistant (Claude, by Anthropic):** the code in `src/`, `runpod/`, `tests/`, `tools/`, `space/` and
   `demo.ipynb`; the chat-noise rules; the 30 chat lines and their reference transliterations in
   `data_extra/chat_real_hi.tsv`; the error analysis scripts; the model card and `hf/make_model_card.py`; the overview
   document, its diagrams and `docs/make_numbers.py`; and the drafts of this README.
